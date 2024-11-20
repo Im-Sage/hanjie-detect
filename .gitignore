@@ -1,0 +1,16 @@
+
+
+# Ignore x64 folder
+x64/
+
+# Ignore .vs folder
+.vs/
+
+# Ignore image and infence folders in OpencvDll_lu
+OpencvDll_lu/image/
+OpencvDll_lu/inference/
+OpencvDll_lu/x64/
+*.vcxproj
+*.filters
+*.user
+*.sln
