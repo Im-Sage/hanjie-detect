@@ -432,12 +432,10 @@ int cvBlobTool::cvDegToRad(float inDeg, float &outRad)
 	}
 }
 
-
-
 //******************************************************************************************************************************************//
 
 //Blob工具
-int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int threshold, const char* Polarity, double minArea, std::vector<Blob> &OutBlobs, cv::Mat &outImage, cv::Mat &renderImage, int toolModel)
+int cvBlobTool::_BlobTool( cv::Mat InputImage, const cv::Mat MaskImage, int threshold, const char* Polarity, double minArea, std::vector<Blob> &OutBlobs, cv::Mat &outImage, cv::Mat &renderImage, int toolModel)
 {
 	try
 	{
@@ -445,25 +443,28 @@ int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int
 		{
 			return -1;
 		}
-		//灰度图
-		int incn = InputImage.channels();
-		if (incn >= 3)
-		{
-			return -1;
-		}
 		//显示用
-		cv::Mat imgShow;
-		if (toolModel == 1)
+		cv::Mat imgShow; cv::Mat temimg;
+		// 检查输入图像的通道数
+		if (InputImage.channels() == 3)
 		{
-			imgShow = InputImage.clone();
-			cv::cvtColor(imgShow, imgShow, cv::COLOR_GRAY2BGR);
+			imgShow = InputImage.clone(); // 克隆原始图像
+			cv::cvtColor(InputImage, InputImage, cv::COLOR_BGR2GRAY); // 转换为灰度图
 		}
+		else if (InputImage.channels() == 1)
+		{
+			imgShow = InputImage.clone(); // 克隆灰度图像
+			cv::cvtColor(imgShow, imgShow, cv::COLOR_GRAY2BGR); // 转换为BGR格式
+		}
+
+		// 处理工具模式
+		if (toolModel == 1&& imgShow.channels() == 1)cv::cvtColor(imgShow, imgShow, cv::COLOR_GRAY2BGR); // 转换为BGR格式
+		
 
 		//掩膜标志
 		bool Mask = false;
 		if (!MaskImage.empty())Mask = true;
 
-		//double timeStart = (double)getTickCount();//计算时间语句
 		int polarity = 0;
 		if (strcmp("DarkBlobs", Polarity) == 0)  //白底黑点
 			polarity = THRESH_BINARY_INV;
@@ -475,7 +476,6 @@ int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int
 
 		if (Mask)
 			cv::bitwise_and(outImage, MaskImage, outImage);
-
 
 		//形态学变换
 		Mat Element1, Element2;
@@ -496,6 +496,18 @@ int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int
 		std::vector<cv::Vec4i> hierarchy;
 		//cv::findContours(outImage, points0, RETR_EXTERNAL, CHAIN_APPROX_NONE);
 		//cv::findContours(outImage, points0, RETR_LIST, CHAIN_APPROX_NONE);
+		/*
+		轮廓检索模式决定了如何检索轮廓。OpenCV提供了以下几种模式：
+		cv::RETR_EXTERNAL：只检索最外层的轮廓，忽略轮廓内部的孔洞。
+		cv::RETR_LIST：检索所有的轮廓，但不创建任何父子关系。
+		cv::RETR_CCOMP：检索所有的轮廓，并将它们组织为两层：外层轮廓和它们的内层轮廓（孔洞）。
+		cv::RETR_TREE：检索所有的轮廓，并重新建立完整的轮廓层次结构。
+		hierarchy[index] 获取指定轮廓的层次信息，i 是一个包含四个值的向量：
+        i[0]：下一个轮廓的索引（Next)
+        i[1]：前一个轮廓的索引 (Previous)
+        i[2]：第一个子轮廓的索引 (First Child)
+        i[3]：父轮廓的索引 (Parent)
+		*/
 		cv::findContours(outImage, points0, hierarchy, RETR_CCOMP, CHAIN_APPROX_NONE);
 		if (points0.size() <= 0) return -1;
 
@@ -512,11 +524,11 @@ int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int
 				myregion.Label = id;
 				cv::Vec4i i = hierarchy[index];
 				if (i[2] == -1 && i[3] != -1)
-					myregion.ConnectivityLabel = 0;
+					myregion.ConnectivityLabel = 0; // 内部没有子轮廓
 				else if (i[2] != -1 && i[3] == -1)
-					myregion.ConnectivityLabel = 1;
+					myregion.ConnectivityLabel = 1; // 外部有子轮廓
 				else if (i[2] == -1 && i[3] == -1)
-					myregion.ConnectivityLabel = 1;
+					myregion.ConnectivityLabel = 1; // 没有父轮廓和子轮廓
 				//面积
 				myregion.Area = area;
 
@@ -533,7 +545,6 @@ int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int
 				myregion.rectOrigin = cv::Point2f(rec.x, rec.y);
 				myregion.rectWidth = rec.width;
 				myregion.rectHeight = rec.height;
-
 
 				//外接矩形（角度）
 				cv::RotatedRect Rotrec = cv::minAreaRect(points0[index]);
@@ -590,7 +601,7 @@ int cvBlobTool::_BlobTool(const cv::Mat InputImage, const cv::Mat MaskImage, int
 }
 
 //动态阈值分割
-int cvBlobTool::_dyn_threshold(cv::Mat OrigImage, cv::Mat ThresholdImage, cv::Mat MaskImage, const char* LightDark, int offset, std::vector<Blob> &Region, cv::Mat &renderImage, int toolModel)
+int cvBlobTool::_dyn_threshold(cv::Mat OrigImage, cv::Mat ThresholdImage, cv::Mat MaskImage, const char* LightDark, int offset, std::vector<Blob> &Region, cv::Mat &renderImage, int filternums, int toolModel)
 {
 	try
 	{
@@ -688,7 +699,7 @@ int cvBlobTool::_dyn_threshold(cv::Mat OrigImage, cv::Mat ThresholdImage, cv::Ma
 		for (int index = points0.size() - 1; index >= 0; index--)
 		{
 
-			if (points0[index].size() <= 3)
+			if (points0[index].size() <= filternums)
 				continue;
 			float radius = 0; Point2f center = Point2f{ 0,0 };
 			Blob myregion;
@@ -1335,53 +1346,38 @@ int cvBlobTool::cvFindLineTool(Mat tpImage, Point2f tpLineSt, Point2f tpLineEd, 
 {
 	try
 	{
-		if (tpImage.empty() || tpImage.channels() >= 3)
+		if (tpImage.empty())
 		{
 			return -1;
 		}
-		//渲染图
-		cv::Mat imgShow;
-		if (toolMode == 1)
+		//显示用
+		cv::Mat imgShow; cv::Mat temimg;
+		// 检查输入图像的通道数
+		if (tpImage.channels() == 3)
 		{
-			imgShow = tpImage.clone();
-			cv::cvtColor(imgShow, imgShow, cv::COLOR_GRAY2BGR);
+			imgShow = tpImage.clone(); // 克隆原始图像
+			cv::cvtColor(tpImage, tpImage, cv::COLOR_BGR2GRAY); // 转换为灰度图
 		}
+		else if (tpImage.channels() == 1)
+		{
+			imgShow = tpImage.clone(); // 克隆灰度图像
+			cv::cvtColor(imgShow, imgShow, cv::COLOR_GRAY2BGR); // 转换为BGR格式
+		}
+
+		// 处理工具模式
+		if (toolMode == 1 && imgShow.channels() == 1)cv::cvtColor(imgShow, imgShow, cv::COLOR_GRAY2BGR); // 转换为BGR格式
+
 
 		const int nWidth = tpImage.cols;
 		const int nHeight = tpImage.rows;
 		//判断越界
-		if (tpLineSt.x < 0)
-		{
-			tpLineSt.x = 0;
-		}
-		if (tpLineSt.y < 0)
-		{
-			tpLineSt.y = 0;
-		}
-		if (tpLineEd.x < 0)
-		{
-			tpLineEd.x = 0;
-		}
-		if (tpLineEd.y < 0)
-		{
-			tpLineEd.y = 0;
-		}
-		if (tpLineSt.x > nWidth)
-		{
-			tpLineSt.x = nWidth;
-		}
-		if (tpLineSt.y > nHeight)
-		{
-			tpLineSt.y = nHeight;
-		}
-		if (tpLineEd.x > nWidth)
-		{
-			tpLineEd.x = nWidth;
-		}
-		if (tpLineEd.y > nHeight)
-		{
-			tpLineEd.y = nHeight;
-		}
+		auto clampPoint = [](Point2f& p, int width, int height) {
+			p.x = (p.x < 0) ? 0 : (p.x > width ? width : p.x);
+			p.y = (p.y < 0) ? 0 : (p.y > height ? height : p.y);
+		};
+		clampPoint(tpLineSt, nWidth, nHeight);
+		clampPoint(tpLineEd, nWidth, nHeight);
+		
 
 		//参数限制
 		iCapWidth = iCapWidth < 2 ? 2 : iCapWidth;
@@ -3474,7 +3470,7 @@ bool weightedLineFit(const vector<cv::Point2f> &line, double &a, double &b, doub
 	if (!ret) return false;
 	for (int i = 0; i < N; i++)
 	{
-		ret = weightedLineFitOneStep(line, a, b, c, tau);
+		ret = weightedLineFitOneStep(line, a, b, c, tau);//加权拟合，剔除离群点的影响
 		if (!ret) return false;
 	}
 	return true;

@@ -11,7 +11,7 @@
 int test1()
 {
 	double start = clock();
-	Mat srcImage = cv::imread("test1.jpg");
+	Mat srcImage = cv::imread("image/test1.jpg");
 	Mat dstImage;
 	int id = 0;
 	vector<float>data(3);
@@ -104,7 +104,7 @@ int test1()
 //BLob分析+找圆
 int test2()
 {
-	Mat srcImage = cv::imread("test2.jpg");
+	Mat srcImage = cv::imread("image/test2.jpg");
 	Mat dstImage;
 	int id = 0;
 	vector<float>data(3);
@@ -158,15 +158,20 @@ int test2()
 	}
 }
 //阴影补正
-int test3()
+void test3()
 {
  cvBlobTool b;
- cv::Mat image = cv::imread("test3.png");
+ cv::Mat image = cv::imread("image/test3.png");
+
+ cv::Rect  Roi(cv::Point(170,156), cv::Point(410,234));
+ cv::Mat imageroi = image(Roi);
  if (image.channels() == 3)
  {
-	 cvtColor(image, image, COLOR_BGR2GRAY);
+	 cvtColor(imageroi, imageroi, COLOR_BGR2GRAY);
  }
+
  cv::Mat outImg;
+
  enum CorrectionMethod
  {
 	 Correction_MEANVALUE,	//平均值补正
@@ -175,17 +180,17 @@ int test3()
  };
  cvBlobTool::CorrectionMethod method;
 
- method = cvBlobTool::Correction_MEDIAN;
+ method = cvBlobTool::Correction_MEANVALUE;
  cvBlobTool::ExtractionType type;
- type= cvBlobTool::Extraction_LIGHT;
- b.cvRealTimeShadeCorrection(image, method, 5, "X", "BrightMark", type, 2, 5, outImg);
+ type= cvBlobTool::Extraction_DARK;
+ b.cvRealTimeShadeCorrection(imageroi, method, 9, "X", "DarkMark", type, 1, 4, outImg);
 
 
 }
 //连通域分析
-int test4() {
+void test4() {
 	Cv_My_Tool tool;
-	cv::Mat image = cv::imread("test4.jpg");
+	cv::Mat image = cv::imread("image/test4.jpg");
 	cv::Mat colorImg;
 	image.copyTo(colorImg);
 	tool.ProcessCalibrationImage(image, colorImg);
@@ -194,7 +199,7 @@ int test4() {
 void test5()
 {
 	Image_Process imageprocess;
-	cv::Mat image = cv::imread("图像反转.tif");
+	cv::Mat image = cv::imread("image/图像反转.tif");
 	imageprocess.img_trans(image);
 	cv::Mat gamma_image = cv::imread("gama.tif");
 	float gamma = 0.5;
@@ -205,7 +210,7 @@ void test5()
 void test6()
 {
 	Image_Process imageprocess;
-	cv::Mat gamma_image = cv::imread("gama.tif");
+	cv::Mat gamma_image = cv::imread("image/gama.tif");
 	
 	// 定义分段线性拉伸变换的控制点
 	std::vector<cv::Point2f> points;
@@ -220,15 +225,70 @@ void test6()
 void test7()
 {
 	Image_Process imageprocess;
-	cv::Mat gamma_image = cv::imread("equalizeHist.tif");
+    cv::Mat gamma_image = cv::imread("image/equalizeHist.tif");
 	cvtColor(gamma_image, gamma_image, COLOR_BGR2GRAY);
 	cv::Mat correctedImage = imageprocess.equalHist(gamma_image);
+}
+int test_Blob()
+{
+	double start = clock();
+	Mat srcImage = cv::imread("image/test1.jpg");
+	cvBlobTool b;
+	std::vector<cvBlobTool::Blob> Blobs; cv::Mat thr_Image, maskImage, ShowImage;
+	b._BlobTool(srcImage, maskImage, 180, "DarkBlobs", 100, Blobs, thr_Image, ShowImage, 1); 
+	if (Blobs.size() == 0)
+	{
+		return false;
+	}
+}
+int testfindline()
+{
+	double start = clock();
+	Mat srcImage = cv::imread("image/test1.jpg");
+
+	cvBlobTool b;
+	std::vector<cvBlobTool::Blob> Blobs; cv::Mat thr_Image, maskImage, ShowImage;
+	b._BlobTool(srcImage, maskImage, 180, "DarkBlobs", 100, Blobs, thr_Image, ShowImage, 1); //DarkBlobs
+	if (Blobs.size() == 0)
+	{
+		return false;
+	}
+
+	Mat cal_o_L; vector<Point2f> cal_outaddps_L; cal_outaddps_L.clear();
+	Point A1 = Point(Blobs[0].RotCenter.x - Blobs[0].rectWidth / 2 + 20, Blobs[0].RotCenter.y + Blobs[0].rectHeight / 2 - 100);
+	Point A2 = Point(Blobs[0].RotCenter.x - Blobs[0].rectWidth / 2 + 20, Blobs[0].RotCenter.y + Blobs[0].rectHeight / 2 - 60);
+	int cal_L = b.cvFindLineTool(srcImage, A1, A2, 90, 10, 5, 5, 5, "outer", "max", "negative", cal_outaddps_L, cal_o_L, 1);
+	if (cal_L == -1)
+	{
+		return false;
+	}
+	Point2f p1L; Point2f p2L;
+	b.cvFitLineTool(cal_outaddps_L, cal_outaddps_L[0], cal_outaddps_L[cal_outaddps_L.size() - 1], 3, 1, p1L, p2L);
+	line(srcImage, p1L, p2L, Scalar(0, 0, 255), 2, 8);
 
 }
-
+int test_dyn_threshold()
+{
+	double start = clock();
+	Mat srcImage = cv::imread("image/surface_scratch.png");
+	cvBlobTool b;
+	std::vector<cvBlobTool::Blob> Blobs; cv::Mat threshold_Image, maskImage, ShowImage;
+	cv::cvtColor(srcImage, srcImage, COLOR_BGR2GRAY);
+	cv::medianBlur(srcImage, threshold_Image, 7);
+	b._dyn_threshold(srcImage, threshold_Image, maskImage, "Dark", 5, Blobs, ShowImage, 100,1);
+	return 0;
+}
 int main()
 {
-	test7();
-
+	//test1();
+	//test2();
+	test3();
+	//test4();
+	//test5();
+	//test6();
+	//test7();
+	//test_Blob();
+	//testfindline();
+	//test_dyn_threshold();
 }
 
